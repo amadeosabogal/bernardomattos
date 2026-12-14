@@ -169,6 +169,7 @@
   /* ---------- Ventana de detalle ---------- */
 
   let actual = 0;
+  let abriendo = false;
   let lista = []; // obras visibles según el filtro al abrir la ventana
 
   function mostrar(i) {
@@ -234,13 +235,66 @@
       );
       thumbs.append(b);
     });
+
+    // Botón de pausa / reproducir, al lado de las miniaturas.
+    if (fotos.length > 1) {
+      const t = el("button", { class: "thumbs__toggle", type: "button" });
+      t.innerHTML = ICONOS.pausa + ICONOS.play;
+      thumbs.append(t);
+      actualizarToggle();
+    }
+    reiniciarAuto();
+  }
+
+  /* Cambio automático de las miniaturas */
+  const INTERVALO = 4500;
+  const ICONOS = {
+    pausa: '<svg class="i-pausa" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1v10M9 1v10" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>',
+    play: '<svg class="i-play" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1l8 5-8 5z" fill="currentColor"/></svg>'
+  };
+  let timer = null;
+  let pausado = reducirMovimiento.matches; // con "reducir movimiento" no arranca solo
+
+  function actualizarToggle() {
+    const t = thumbs.querySelector(".thumbs__toggle");
+    if (!t) return;
+    t.setAttribute("aria-pressed", String(pausado));
+    t.setAttribute("aria-label", pausado ? "Reanudar cambio automático" : "Pausar cambio automático");
+  }
+
+  function pararAuto() {
+    clearInterval(timer);
+    timer = null;
+  }
+
+  function reiniciarAuto() {
+    pararAuto();
+    if (pausado || !modal.open && !abriendo) return;
+    const items = thumbs.querySelectorAll(".thumb");
+    if (items.length < 2) return;
+    timer = setInterval(() => {
+      const lista = [...thumbs.querySelectorAll(".thumb")];
+      const k = lista.findIndex((t) => t.getAttribute("aria-pressed") === "true");
+      seleccionar(lista[(k + 1) % lista.length]);
+    }, INTERVALO);
+  }
+
+  function seleccionar(b) {
+    thumbs.querySelectorAll(".thumb").forEach((t) => t.setAttribute("aria-pressed", String(t === b)));
+    verImagen(b.dataset.src);
   }
 
   thumbs.addEventListener("click", (e) => {
+    if (e.target.closest(".thumbs__toggle")) {
+      pausado = !pausado;
+      actualizarToggle();
+      reiniciarAuto();
+      return;
+    }
     const b = e.target.closest(".thumb");
     if (!b || b.getAttribute("aria-pressed") === "true") return;
-    thumbs.querySelectorAll(".thumb").forEach((t) => t.setAttribute("aria-pressed", String(t === b)));
-    verImagen(b.dataset.src);
+    seleccionar(b);
+    reiniciarAuto(); // el conteo vuelve a empezar desde la foto elegida
   });
 
   // Pasa a la obra anterior (-1) o siguiente (+1) dentro de las visibles.
@@ -255,8 +309,12 @@
     const solo = lista.length < 2;
     modal.querySelector("[data-prev]").hidden = solo;
     modal.querySelector("[data-next]").hidden = solo;
+    if (!modal.open) pausado = reducirMovimiento.matches;
+    abriendo = true;
     mostrar(i);
     if (!modal.open) modal.showModal();
+    abriendo = false;
+    reiniciarAuto();
   }
 
   // Cierre con fundido lento (en vez de desaparecer de golpe).
@@ -270,6 +328,7 @@
     }, 520);
   }
 
+  modal.addEventListener("close", pararAuto);
   modal.querySelector("[data-close]").addEventListener("click", cerrar);
   // La tecla Esc también cierra con el fundido.
   modal.addEventListener("cancel", (e) => {
