@@ -15,6 +15,7 @@ js/datos.js       Datos del sitio: número de WhatsApp y lista de obras  ← aqu
 js/main.js        Lógica del portafolio y de la ventana de detalle
 img/artista.jpg   Foto del artista
 img/obras/        Fotos de las pinturas
+img/obras/detalles/  Close-ups de cada obra (de ejemplo: son recortes)
 CREDITOS.md       Fuentes y licencias de las imágenes de ejemplo
 ```
 
@@ -23,6 +24,8 @@ CREDITOS.md       Fuentes y licencias de las imágenes de ejemplo
 1. **WhatsApp:** cambia `whatsapp` en `js/datos.js` por el número real (código de país, solo dígitos).
 2. **Obras:** reemplaza las fotos de `img/obras/` y edita cada obra en `js/datos.js`
    (título, año, técnica, medidas, precio, estado). Borra la línea `autor` de cada una.
+   Cada obra puede llevar `detalles`: una lista de fotos close-up que salen como miniaturas
+   bajo la obra (si no hay, la tira no aparece).
    Cada obra tiene una `categoria` (`oleos`, `acuarelas` o `dibujos`): con ella aparece en el
    filtro **Todas · Óleos · Acuarelas · Dibujos** de la sección Galería. Puedes cambiar los
    nombres o agregar categorías en la lista `categorias` de `js/datos.js`; si una categoría

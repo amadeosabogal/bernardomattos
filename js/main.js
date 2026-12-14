@@ -9,6 +9,8 @@
   const mImg = $("#m-img");
   const media = $("#m-media");
   const filtros = $("#filtros");
+  const thumbs = $("#m-thumbs");
+  const reducirMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
 
   /* ---------- Helpers ---------- */
 
@@ -174,9 +176,9 @@
     const o = obras[actual];
     const a = accion(o);
 
-    mImg.classList.add("is-loading");
     mImg.alt = `${o.titulo}, ${o.tecnica}, ${medidas(o)}`;
-    cargarImagen(mImg, o.imagen, media, () => mImg.classList.remove("is-loading"));
+    armarMiniaturas(o);
+    verImagen(o.imagen, modal.open);
 
     $("#m-status").textContent = a.estado;
     $("#m-title").textContent = o.titulo;
@@ -196,6 +198,51 @@
     modal.querySelector(".modal__info").scrollTop = 0;
   }
 
+  // Muestra una imagen en grande con un fundido lento: la actual se desvanece,
+  // se carga la nueva y aparece. `suave` = esperar el fundido de salida antes de cambiar.
+  let token = 0;
+  function verImagen(src, suave = true) {
+    const mio = ++token;
+    mImg.classList.add("is-loading");
+    const cargar = () => {
+      if (mio !== token) return;
+      cargarImagen(mImg, src, media, () => {
+        if (mio === token) requestAnimationFrame(() => mImg.classList.remove("is-loading"));
+      });
+    };
+    if (suave && !reducirMovimiento.matches) setTimeout(cargar, 380);
+    else cargar();
+  }
+
+  // Miniaturas: la foto completa + los close-ups de la obra.
+  function armarMiniaturas(o) {
+    const fotos = o.detalles && o.detalles.length ? [o.imagen, ...o.detalles] : [];
+    thumbs.hidden = fotos.length === 0;
+    thumbs.replaceChildren();
+    fotos.forEach((src, k) => {
+      const img = el("img", { alt: "", loading: "lazy", decoding: "async", src });
+      const b = el(
+        "button",
+        {
+          class: "thumb",
+          type: "button",
+          "data-src": src,
+          "aria-label": k === 0 ? "Ver la obra completa" : `Ver detalle ${k} de ${fotos.length - 1}`,
+          "aria-pressed": String(k === 0)
+        },
+        img
+      );
+      thumbs.append(b);
+    });
+  }
+
+  thumbs.addEventListener("click", (e) => {
+    const b = e.target.closest(".thumb");
+    if (!b || b.getAttribute("aria-pressed") === "true") return;
+    thumbs.querySelectorAll(".thumb").forEach((t) => t.setAttribute("aria-pressed", String(t === b)));
+    verImagen(b.dataset.src);
+  });
+
   // Pasa a la obra anterior (-1) o siguiente (+1) dentro de las visibles.
   function mover(delta) {
     if (lista.length < 2) return;
@@ -212,13 +259,29 @@
     if (!modal.open) modal.showModal();
   }
 
-  modal.querySelector("[data-close]").addEventListener("click", () => modal.close());
+  // Cierre con fundido lento (en vez de desaparecer de golpe).
+  function cerrar() {
+    if (!modal.open || modal.classList.contains("is-closing")) return;
+    if (reducirMovimiento.matches) return modal.close();
+    modal.classList.add("is-closing");
+    setTimeout(() => {
+      modal.classList.remove("is-closing");
+      modal.close();
+    }, 520);
+  }
+
+  modal.querySelector("[data-close]").addEventListener("click", cerrar);
+  // La tecla Esc también cierra con el fundido.
+  modal.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    cerrar();
+  });
   modal.querySelector("[data-prev]").addEventListener("click", () => mover(-1));
   modal.querySelector("[data-next]").addEventListener("click", () => mover(1));
 
   // Clic fuera de la ventana (sobre el fondo oscuro) la cierra.
   modal.addEventListener("click", (e) => {
-    if (e.target === modal) modal.close();
+    if (e.target === modal) cerrar();
   });
 
   modal.addEventListener("keydown", (e) => {
